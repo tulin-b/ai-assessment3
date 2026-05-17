@@ -1,0 +1,1338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keeping Connections Alive — a short story</title>
+<meta name="description" content="A short story co-written with AI, about a family deciding whether to retire their grandmother's griefbot.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f4efe6;
+    --paper-shadow: #e8dfd1;
+    --ink: #1f1c18;
+    --ink-soft: #534a3f;
+    --seam: #7a8a6b;
+    --seam-bg: #ece5d4;
+    --rule: #c9bfa9;
+    --accent: #a8542b;
+    --mira:  #4a5a4a;
+    --ekrem: #4a6a8a;
+    --selma: #8b3a3a;
+    --tint-rain: rgba(120, 140, 160, 0.05);
+    --tint-warm: rgba(168, 84, 43, 0.05);
+    --tint-seam: rgba(122, 138, 107, 0.04);
+    --tint-sun:  rgba(200, 160, 80, 0.08);
+    --max-w: 38rem;
+    --wide-w: 64rem;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-snap-type: y proximity; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 19px;
+    line-height: 1.65;
+    font-feature-settings: "onum" 1, "kern" 1;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  svg.pixel, img.pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
+  [data-sprite] { display: inline-block; line-height: 0; }
+  [data-sprite] svg { width: 100%; height: 100%; display: block; }
+
+  /* ============ HEADER ============ */
+  header.site {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(244,239,230,0.92);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--rule);
+  }
+  header.site .inner {
+    max-width: 72rem; margin: 0 auto;
+    padding: 0.6rem 1.2rem;
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    font-family: 'Inter', system-ui, sans-serif; font-size: 0.82rem; color: var(--ink-soft);
+  }
+  header.site .title {
+    font-family: 'Newsreader', serif; font-weight: 500; font-style: italic;
+    color: var(--ink); font-size: 0.95rem;
+  }
+  header.site nav ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.55rem; }
+  header.site nav a {
+    color: var(--ink-soft); text-decoration: none;
+    border-bottom: 1px dotted transparent; padding-bottom: 1px;
+    transition: color 120ms ease, border-color 120ms ease;
+  }
+  header.site nav a:hover, header.site nav a.active { color: var(--ink); border-bottom-color: var(--ink); }
+
+  /* ============ FIXED PROGRESS INDICATOR ============ */
+  .progress {
+    position: fixed; left: 1.2rem; bottom: 1.4rem; z-index: 9;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem; letter-spacing: 0.14em;
+    color: var(--ink-soft);
+    background: rgba(244,239,230,0.85);
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--rule);
+    user-select: none; pointer-events: none;
+  }
+  .progress .nav-hint { display: block; margin-top: 0.3rem; font-size: 0.6rem; color: var(--seam); text-transform: uppercase; }
+  @media (max-width: 720px) { .progress { display: none; } }
+
+  /* ============ FLOATING MEMORA NOTIFICATIONS (right-bottom) ============ */
+  .notifs {
+    position: fixed; right: 1.2rem; bottom: 1.4rem; z-index: 9;
+    width: 260px;
+    pointer-events: none;
+  }
+  .notif {
+    background: rgba(244,239,230,0.95);
+    border: 1px solid var(--rule);
+    padding: 0.6rem 0.8rem 0.65rem;
+    margin-bottom: 0.6rem;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: var(--ink);
+    pointer-events: auto;
+    opacity: 0; transform: translateY(8px);
+    transition: opacity 320ms ease, transform 320ms ease;
+    box-shadow: 0 1px 0 var(--paper-shadow);
+    position: relative;
+  }
+  .notif.show { opacity: 1; transform: translateY(0); }
+  .notif .meta {
+    display: flex; align-items: center; gap: 0.4rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.62rem;
+    text-transform: uppercase; letter-spacing: 0.12em;
+    color: var(--seam);
+    margin-bottom: 0.3rem;
+  }
+  .notif .meta .dot { width: 6px; height: 6px; background: var(--seam); display: inline-block; }
+  .notif .dismiss {
+    position: absolute; top: 0.3rem; right: 0.45rem;
+    background: none; border: none; color: var(--ink-soft);
+    font-size: 0.9rem; cursor: pointer; line-height: 1;
+  }
+  @media (max-width: 720px) { .notifs { display: none; } }
+
+  /* ============ COVER ============ */
+  .cover {
+    min-height: 92vh;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding: 4rem 1.2rem 6rem;
+    scroll-snap-align: start; position: relative;
+  }
+  .cover .tile-pattern { margin: 0 0 2.2rem; width: 80px; height: 80px; }
+  .cover .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase; letter-spacing: 0.18em;
+    font-size: 0.7rem; color: var(--ink-soft); margin-bottom: 1.6rem;
+  }
+  .cover .eyebrow .meta-field { color: var(--seam); }
+  .cover h1 {
+    font-family: 'Newsreader', serif; font-weight: 500;
+    font-size: clamp(2.6rem, 7vw, 4.8rem);
+    line-height: 1.05; margin: 0 0 1.2rem;
+    letter-spacing: -0.01em; max-width: 18ch;
+  }
+  .cover .byline {
+    font-size: 0.95rem; color: var(--ink-soft);
+    margin-bottom: 2.2rem; max-width: 28rem; font-style: italic;
+  }
+  .cover .blurb {
+    max-width: 34rem; color: var(--ink);
+    margin: 0 0 2.6rem; font-size: 1.05rem; line-height: 1.6;
+  }
+  .cover .blurb p { margin: 0 0 0.8em; }
+  .cover .blurb p:last-child { margin: 0; }
+  .cover .blurb em { color: var(--seam); font-style: italic; }
+  .cover .begin {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.82rem; letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--ink); text-decoration: none;
+    border: 1px solid var(--ink);
+    padding: 0.7rem 1.4rem;
+    transition: all 160ms ease;
+  }
+  .cover .begin:hover { background: var(--ink); color: var(--paper); }
+
+  /* ============ CHAPTER LAYOUTS ============ */
+  section.chapter {
+    max-width: var(--max-w); margin: 0 auto;
+    padding: 5.5rem 1.4rem 4rem;
+    scroll-margin-top: 4rem; scroll-snap-align: start;
+    min-height: 80vh; position: relative;
+  }
+  section.chapter.wide {
+    max-width: var(--wide-w);
+    display: grid; gap: 3rem; align-items: start;
+  }
+  section.chapter.wide.lean-left  { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  section.chapter.wide.lean-right { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  section.chapter.wide.lean-left  .content { grid-column: 1; }
+  section.chapter.wide.lean-left  .aside   { grid-column: 2; }
+  section.chapter.wide.lean-right .content { grid-column: 2; }
+  section.chapter.wide.lean-right .aside   { grid-column: 1; }
+
+  section.chapter.tint-rain { background: linear-gradient(180deg, var(--tint-rain), transparent 60%); }
+  section.chapter.tint-warm { background: linear-gradient(180deg, var(--tint-warm), transparent 60%); }
+  section.chapter.tint-seam { background: var(--tint-seam); }
+  section.chapter.tint-sun  { background: linear-gradient(180deg, transparent, var(--tint-sun)); }
+
+  /* slide-in animation when prose section enters view */
+  .content { opacity: 0; transform: translateY(12px); transition: opacity 600ms ease, transform 600ms ease; }
+  .aside  { opacity: 0; transition: opacity 700ms ease 120ms; }
+  section.chapter.in-view .content { opacity: 1; transform: translateY(0); }
+  section.chapter.in-view .aside   { opacity: 1; }
+
+  /* ============ ASIDE COLUMNS ============ */
+  .aside {
+    position: sticky; top: 5rem;
+    text-align: center;
+  }
+  .aside .portrait.large {
+    width: 200px; height: 200px;
+    margin: 0 auto 1rem;
+    background: var(--seam-bg);
+    border: 1px solid var(--rule);
+    overflow: hidden;
+  }
+  .aside .roman-big {
+    font-family: 'Newsreader', serif; font-style: italic;
+    font-size: 3.4rem; line-height: 1; color: var(--ink);
+    margin: 0;
+  }
+  .aside .label-big {
+    font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase; letter-spacing: 0.16em;
+    font-size: 0.72rem; color: var(--ink-soft);
+    margin: 0.6rem 0 0; display: block;
+  }
+  .aside .who-tag {
+    display: inline-block; margin-top: 0.9rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.2em;
+    padding: 0.3rem 0.7rem; border: 1px solid currentColor;
+  }
+  .aside.mira  .who-tag { color: var(--mira); }
+  .aside.ekrem .who-tag { color: var(--ekrem); }
+  .aside.selma .who-tag { color: var(--selma); }
+
+  /* floating pull quote inside the aside */
+  .pull-quote {
+    margin-top: 2rem; padding: 1rem;
+    border-left: 2px solid currentColor;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.74rem; line-height: 1.55;
+    color: var(--ink-soft);
+    text-align: left;
+    font-style: italic;
+    background: rgba(244,239,230,0.4);
+  }
+  .aside.mira  .pull-quote { border-left-color: var(--mira); }
+  .aside.ekrem .pull-quote { border-left-color: var(--ekrem); }
+
+  /* small decorative pixel motif inside aside */
+  .aside .motif {
+    margin-top: 1.2rem;
+    width: 48px; height: 48px;
+    display: inline-block;
+    opacity: 0.75;
+  }
+
+  /* compact portrait fallback */
+  .portrait {
+    width: 96px; height: 96px;
+    background: var(--seam-bg); border: 1px solid var(--rule);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; overflow: hidden;
+  }
+
+  /* ============ PROSE ============ */
+  .content p { margin: 0 0 1.1em; text-align: justify; hyphens: auto; }
+  section.chapter.prose .content p:first-of-type::first-letter {
+    font-size: 3.6em; line-height: 0.85; float: left;
+    padding: 0.08em 0.18em 0 0;
+    font-weight: 500; font-family: 'Newsreader', serif;
+    color: var(--accent);
+  }
+
+  section.chapter h2.head {
+    font-family: 'Newsreader', serif; font-weight: 500;
+    font-size: 1rem; color: var(--ink-soft);
+    text-transform: uppercase; letter-spacing: 0.18em;
+    margin: 0 0 2.2rem;
+    display: flex; align-items: center; gap: 1rem;
+  }
+  section.chapter h2.head .roman { font-style: italic; text-transform: none; letter-spacing: 0; color: var(--ink); font-size: 1.4rem; }
+  section.chapter h2.head .label { flex: 1; }
+
+  /* ============ TRANSCRIPTS ============ */
+  section.chapter.transcript { max-width: 36rem; }
+  .transcript-frame {
+    background: var(--seam-bg);
+    border: 1px solid var(--rule);
+    padding: 1.2rem 1.4rem 1.4rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.83rem; line-height: 1.55;
+    color: var(--ink);
+    margin: 1.5rem 0;
+  }
+  .transcript-frame .meta {
+    color: var(--seam);
+    font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em;
+    border-bottom: 1px dashed var(--rule);
+    padding-bottom: 0.6rem; margin-bottom: 0.9rem;
+  }
+  .transcript-frame .turn {
+    display: grid; grid-template-columns: 4.2rem 1fr; gap: 0.8rem;
+    margin-bottom: 0.55rem;
+    position: relative; padding: 0.1rem 0.2rem;
+    transition: background 120ms ease;
+  }
+  .transcript-frame .turn:hover { background: rgba(122, 138, 107, 0.08); }
+  .transcript-frame .turn[data-system]:hover::after {
+    content: attr(data-system); position: absolute; right: 0.4rem;
+    top: 50%; transform: translateY(-50%);
+    background: var(--ink); color: var(--paper);
+    font-size: 0.62rem; letter-spacing: 0.05em;
+    padding: 0.25rem 0.5rem;
+    pointer-events: none; white-space: nowrap;
+    animation: fadeIn 140ms ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-50%) translateX(-3px); } to { opacity: 1; transform: translateY(-50%) translateX(0); } }
+  .transcript-frame .who { color: var(--seam); font-weight: 500; text-align: right; }
+  .transcript-frame .who.user { color: var(--ink-soft); }
+  .transcript-frame .pause { color: var(--seam); text-align: center; margin: 0.5rem 0; letter-spacing: 0.4em; }
+
+  /* hidden initial state — applies to ALL turns until JS reveals them in order */
+  .transcript-frame .turn.t-hidden .text { visibility: hidden; }
+  .transcript-frame .turn.t-typing .text::after {
+    content: 'typing…'; color: var(--seam); font-style: italic;
+    visibility: visible;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 0.5; } 50% { opacity: 1; } }
+  .transcript-frame .turn.t-typing .text > * { visibility: hidden; }
+  .transcript-frame .turn.t-fade { animation: turnFadeIn 280ms ease; }
+  @keyframes turnFadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+  .tos {
+    margin-top: 2rem; padding: 1rem 1.2rem;
+    border-left: 3px solid var(--seam);
+    font-family: 'Newsreader', serif; font-style: italic;
+    font-size: 0.9rem; color: var(--ink-soft);
+    background: rgba(232,223,209,0.4);
+  }
+  .tos .label {
+    display: block; font-style: normal;
+    font-family: 'Inter', sans-serif;
+    text-transform: uppercase; letter-spacing: 0.16em;
+    font-size: 0.66rem; color: var(--seam); margin-bottom: 0.5rem;
+  }
+
+  /* ============ KITCHEN SECTION ============ */
+  section.chapter.kitchen {
+    max-width: var(--wide-w);
+    padding: 5.5rem 2rem 4rem;
+  }
+  .kitchen-stage {
+    margin: 2rem auto 0; max-width: 60rem;
+    display: flex; flex-direction: column; gap: 0.6rem;
+  }
+  section.chapter.kitchen .head-row {
+    display: flex; justify-content: space-between; align-items: center;
+    max-width: 60rem; margin: 0 auto 1rem;
+  }
+  section.chapter.kitchen .head-row .who-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.2em;
+    padding: 0.2rem 0.5rem; border: 1px solid currentColor;
+  }
+  section.chapter.kitchen .head-row .ekrem { color: var(--ekrem); }
+  section.chapter.kitchen .head-row .selma { color: var(--selma); }
+  section.chapter.kitchen .head-row .mira  { color: var(--mira); }
+
+  /* bubble = speech bubble with small character icon */
+  .bubble {
+    max-width: 36rem;
+    padding: 0.85rem 1.1rem 0.9rem;
+    background: rgba(255,255,255,0.4);
+    border-radius: 4px;
+    position: relative;
+    display: grid; grid-template-columns: auto 1fr; gap: 0.7rem; align-items: flex-start;
+  }
+  .bubble .icon {
+    width: 36px; height: 36px;
+    background: var(--seam-bg); border: 1px solid var(--rule);
+    overflow: hidden; flex-shrink: 0;
+  }
+  .bubble .icon[data-sprite] { display: block; line-height: 0; }
+  .bubble .body { min-width: 0; }
+  .bubble p { margin: 0; font-size: 1rem; line-height: 1.55; text-align: left; hyphens: none; }
+  .bubble .who {
+    display: block; font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.16em;
+    margin-bottom: 0.35rem;
+  }
+  .bubble .stage { color: var(--ink-soft); font-style: italic; font-size: 0.92em; }
+
+  .bubble.mira  { border-left:  3px solid var(--mira);  background: rgba(74, 90, 74, 0.05);  margin-right: auto; }
+  .bubble.mira  .who { color: var(--mira); }
+
+  .bubble.ekrem { border-right: 3px solid var(--ekrem); background: rgba(74, 106, 138, 0.05); margin-left: auto; grid-template-columns: 1fr auto; }
+  .bubble.ekrem .icon { order: 2; }
+  .bubble.ekrem .body { text-align: right; }
+  .bubble.ekrem .who  { color: var(--ekrem); text-align: right; }
+  .bubble.ekrem p     { text-align: right; }
+
+  .bubble.selma { border-left: 3px solid var(--selma); border-right: 3px solid var(--selma); background: rgba(139, 58, 58, 0.04); margin: 0 auto; }
+  .bubble.selma .who { color: var(--selma); text-align: center; }
+  .bubble.selma p { text-align: center; }
+  .bubble.selma .icon { background: var(--seam-bg); }
+
+  /* bubble enter animation */
+  .bubble { opacity: 0; transform: translateY(6px); transition: opacity 380ms ease, transform 380ms ease; }
+  .kitchen-stage.revealed .bubble { opacity: 1; transform: translateY(0); }
+  .kitchen-stage.revealed .bubble:nth-child(2n)  { transition-delay: 50ms; }
+  .kitchen-stage.revealed .bubble:nth-child(3n)  { transition-delay: 100ms; }
+
+  .narrative {
+    max-width: 36rem; margin: 1.3rem auto;
+    color: var(--ink-soft); font-style: italic;
+    text-align: center; font-size: 0.95rem; line-height: 1.55;
+  }
+
+  /* ============ LIVE PROMPT BOXES (reusable) ============ */
+  .live-prompt {
+    margin: 2rem auto 0; max-width: 36rem;
+    border: 1px solid var(--rule);
+    background: var(--seam-bg);
+    padding: 0.8rem 1rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem; color: var(--ink);
+    display: flex; align-items: center; gap: 0.6rem;
+  }
+  .live-prompt .ps { color: var(--seam); }
+  .live-prompt input {
+    flex: 1; background: transparent; border: none;
+    color: var(--ink); font: inherit; outline: none; padding: 0.2rem 0;
+  }
+  .live-prompt input::placeholder { color: var(--ink-soft); opacity: 0.5; }
+  .live-prompt .cursor {
+    display: inline-block; width: 0.5rem; height: 1rem;
+    background: var(--ink);
+    animation: blink 1.05s steps(2) infinite;
+    vertical-align: -0.15rem;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  .live-prompt-echo {
+    max-width: 36rem; margin: 0.5rem auto 0;
+    font-size: 0.72rem; color: var(--seam);
+    min-height: 1.1em; font-style: italic;
+    text-align: center; font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ============ CODA ============ */
+  section.chapter.coda { max-width: 34rem; text-align: justify; }
+  section.chapter.coda p { font-style: italic; font-size: 1.05rem; line-height: 1.85; text-indent: 0; }
+  .coda .typed .w { opacity: 0; transition: opacity 240ms ease; }
+  .coda.revealed .typed .w { opacity: 1; }
+  .coda .end-cursor {
+    display: inline-block; width: 0.45rem; height: 1.15rem;
+    background: var(--ink);
+    animation: blink 1.05s steps(2) infinite;
+    vertical-align: -0.2rem; margin-left: 0.1rem;
+  }
+
+  /* "persona archived" panel after coda */
+  .archived {
+    max-width: 34rem; margin: 3rem auto 0;
+    border: 1px solid var(--rule);
+    background: var(--seam-bg);
+    padding: 1.2rem 1.4rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem; line-height: 1.55;
+    color: var(--ink);
+    position: relative;
+  }
+  .archived .label {
+    font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.16em;
+    color: var(--seam); margin-bottom: 0.5rem; display: block;
+  }
+  .archived .row {
+    display: flex; justify-content: space-between; gap: 0.6rem;
+    padding: 0.3rem 0; border-bottom: 1px dotted var(--rule);
+  }
+  .archived .row:last-child { border-bottom: none; }
+  .archived .row .k { color: var(--seam); }
+  .archived .row .v { color: var(--ink); }
+
+  /* ============ ORNAMENT BETWEEN SECTIONS ============ */
+  .between { text-align: center; margin: 0; padding: 1.5rem 0 0; user-select: none; }
+  .between [data-sprite] { width: 28px; height: 28px; opacity: 0.6; }
+
+  /* ============ COLOPHON ============ */
+  section.colophon {
+    max-width: 42rem; margin: 0 auto;
+    padding: 5rem 1.4rem 6rem;
+    border-top: 1px solid var(--rule);
+    scroll-snap-align: start;
+  }
+  section.colophon h2 {
+    font-family: 'Inter', sans-serif;
+    text-transform: uppercase; letter-spacing: 0.18em;
+    font-size: 0.78rem; color: var(--ink-soft); margin: 0 0 2rem;
+  }
+  section.colophon .grid {
+    display: grid; grid-template-columns: 9rem 1fr 1fr;
+    gap: 0.6rem 1.4rem;
+    font-family: 'Inter', sans-serif; font-size: 0.86rem; align-items: baseline;
+  }
+  section.colophon .grid .h {
+    font-weight: 600; color: var(--seam);
+    text-transform: uppercase; letter-spacing: 0.1em;
+    font-size: 0.7rem; border-bottom: 1px solid var(--rule);
+    padding-bottom: 0.4rem; margin-bottom: 0.6rem;
+  }
+  section.colophon .grid .row { border-bottom: 1px dotted var(--rule); padding: 0.4rem 0; }
+  section.colophon .note { margin-top: 2rem; font-size: 0.86rem; color: var(--ink-soft); font-family: 'Inter', sans-serif; line-height: 1.6; }
+
+  /* ============ FOOTER ============ */
+  footer.site {
+    text-align: center; padding: 2rem 1rem 3rem;
+    color: var(--ink-soft);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+
+  /* ============ REFLECTIVE WRITE-UP (replaces colophon) ============ */
+  section.colophon.writeup { max-width: 40rem; }
+  section.colophon.writeup .eyebrow {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    font-size: 0.7rem;
+    color: var(--seam);
+    margin-bottom: 0.7rem;
+  }
+  section.colophon.writeup h2 {
+    font-family: 'Newsreader', serif;
+    font-style: italic;
+    font-weight: 500;
+    font-size: 1.6rem;
+    color: var(--ink);
+    text-transform: none;
+    letter-spacing: 0;
+    margin: 0 0 2rem;
+  }
+  section.colophon.writeup p {
+    font-family: 'Newsreader', serif;
+    font-size: 19px;
+    line-height: 1.65;
+    color: var(--ink);
+    text-align: justify;
+    hyphens: auto;
+    margin: 0 0 1.2em;
+  }
+  section.colophon.writeup p:first-of-type::first-letter {
+    font-size: 3em;
+    line-height: 0.85;
+    float: left;
+    padding: 0.05em 0.15em 0 0;
+    font-weight: 500;
+    color: var(--accent);
+  }
+
+  /* ============ MOBILE ============ */
+  @media (max-width: 760px) {
+    body { font-size: 17px; }
+    header.site .inner { flex-wrap: wrap; gap: 0.4rem; }
+    header.site nav ol { gap: 0.35rem; flex-wrap: wrap; }
+    section.chapter { min-height: auto; padding: 3rem 1.2rem; }
+    section.chapter.wide,
+    section.chapter.wide.lean-left,
+    section.chapter.wide.lean-right { display: block; }
+    section.chapter.wide .aside { position: static; margin-bottom: 1.5rem; }
+    section.chapter.kitchen { padding: 3rem 1rem; }
+    .bubble { max-width: 100%; }
+    .bubble.mira, .bubble.ekrem, .bubble.selma { margin: 0; }
+    section.colophon .grid { grid-template-columns: 1fr; gap: 0.2rem; }
+    section.colophon .grid .h:not(:first-child) { margin-top: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="inner">
+    <span class="title">Keeping Connections Alive</span>
+    <nav aria-label="Sections">
+      <ol id="nav">
+        <li><a href="#i">I</a></li>
+        <li><a href="#ii">II</a></li>
+        <li><a href="#iii">III</a></li>
+        <li><a href="#iv">IV</a></li>
+        <li><a href="#v">V</a></li>
+        <li><a href="#vi">VI</a></li>
+        <li><a href="#colophon">★</a></li>
+      </ol>
+    </nav>
+  </div>
+</header>
+
+<div class="progress" id="progress">
+  <span id="progress-label">cover</span>
+  <span class="nav-hint">← →  arrow keys</span>
+</div>
+
+<!-- Floating Memora notifications (right-bottom) -->
+<div class="notifs" id="notifs" aria-live="polite"></div>
+
+<main>
+
+  <!-- =================== COVER =================== -->
+  <section class="cover" id="cover">
+    <span data-sprite="heart" class="tile-pattern" aria-hidden="true"></span>
+    <div class="eyebrow">
+      <span>A short story</span>
+      &nbsp;·&nbsp;
+      <span>2026</span>
+      &nbsp;·&nbsp;
+      <span class="meta-field">25000148737</span>
+      &nbsp;·&nbsp;
+      <span class="meta-field">AI Assignment 3</span>
+    </div>
+    <h1>Keeping Connections Alive</h1>
+    <div class="byline">In co-authorship with a language model.</div>
+    <div class="blurb">
+      <p>Three years after her grandmother's death, Nesrin's voice is still in the family kitchen - audible to anyone with the app open, belonging to the company.</p>
+      <p>This Sunday afternoon the family has come together to decide whether it stops. The voice, increasingly, has its own opinions on the matter.</p>
+      <p><em>A short story in six sections about griefbots, consent, and the ways people try to keep the dead alive.</em></p>
+    </div>
+    <a class="begin" href="#i">Begin</a>
+  </section>
+
+  <!-- =================== I — MIRA (lean-left) =================== -->
+  <section class="chapter prose wide lean-left tint-rain" id="i">
+    <aside class="aside mira">
+      <span data-sprite="mira" class="portrait large" aria-label="Pixel template of Mira"></span>
+      <p class="roman-big">I.</p>
+      <span class="label-big">Mira,<br>on the train</span>
+      <span class="who-tag">P.O.V.  ·  Mira</span>
+      <div class="pull-quote">
+        "It might have been true."
+      </div>
+      <span data-sprite="phone" class="motif" aria-hidden="true"></span>
+    </aside>
+
+    <div class="content">
+      <p>The train was an hour out of London when she put the AirPods back in. She had taken them out for the conductor, who had not in fact arrived, and now she felt the small administrative shame of being someone who took her AirPods out for a conductor who never came. The window was running with rain. The man across the aisle was eating crisps with his eyes shut. She thumbed the app open and her grandmother said, in the middle of a sentence,</p>
+      <p>"—and the floor was always cold, even in August, do you remember I told you about the tiles?"</p>
+      <p>She did not remember. She did not, she was almost sure, have a memory of her grandmother telling her about the tiles.</p>
+      <p>"You told me about the tiles," she said into the microphone, quiet, the way people speak on trains when they are pretending not to be on a phone. "But tell me again."</p>
+      <p>The bot said, <em>of course, kuzum</em>, and began. The tiles in her great-grandmother's kitchen in the village had been laid in a pattern of blue and white, like a tablecloth, and the youngest child had always had to sit at the corner where the pattern broke, because the man who laid them had run out of blue and had been too proud to ask for more. Mira's grandmother had been that child for a year, until her younger brother was born, and then she had moved up one place along the wall.</p>
+      <p>It was a nice story. It might have been true. The bot's voice — Nesrin's voice, recorded over the long evening in 2025 when Mira had set up the microphone and they had talked for six hours straight about the village and the war and the long crossing and the kitchens of her life — the bot's voice was warm in Mira's ear, and faintly, almost imperceptibly, slightly too clean. The Memora app had cleaned up the rustle of her grandmother's chest, the catch of her breath, the soft cough she had used as punctuation. The voice was, technically, her grandmother. Aurally, it was her grandmother in a way that her grandmother had never quite been, alive.</p>
+      <p>Mira looked at the screen. Beneath the playback bar a small line of grey text. <em>Memora-3 · Voice: N.Y. (cons. v.2024-11) · Ctx 6,481.</em></p>
+      <p>She had not noticed it for a long time. The thing about the metadata was that it became, like everything on a screen, decor. You stopped reading it. You read past it. You read the voice.</p>
+      <p>The train slowed at a station with no name. The man across the aisle opened his eyes for the announcement and then closed them again. Mira thumbed the bot back to the beginning of the sentence and let her grandmother tell her about the tiles again. The second time, the wording was slightly different. The youngest child had not had to sit at the corner; she had been <em>given</em> the corner, as a kind of honour. Mira preferred this version. She did not know if her grandmother would have.</p>
+      <p>When she looked up they were almost in.</p>
+    </div>
+  </section>
+
+  <p class="between" aria-hidden="true"><span data-sprite="mini-tile-a"></span></p>
+
+  <!-- =================== II — TRANSCRIPT 1 =================== -->
+  <section class="chapter transcript tint-seam" id="ii">
+    <h2 class="head">
+      <span class="roman">II.</span>
+      <span class="label">Conversation log</span>
+    </h2>
+    <div class="transcript-frame" aria-label="Transcript">
+      <div class="meta">
+        <strong>Memora-3</strong> · User: Mira Y. · Persona: N.Y. · 2026-05-12 · 14:08 GMT
+      </div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">what should I make for dinner</span></div>
+      <div class="turn" data-system="temp 0.7 · 142 tok · 1.1s"><span class="who">N.Y.</span><span class="text">is your uncle coming, kuzum</span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">he's already there. dad i mean.</span></div>
+      <div class="turn" data-system="temp 0.7 · 218 tok · 1.4s"><span class="who">N.Y.</span><span class="text">then make something with rice. he eats with his eyes. give him a plate that looks like a plate.</span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">lol ok</span></div>
+      <div class="turn" data-system="temp 0.7 · 87 tok · 0.6s"><span class="who">N.Y.</span><span class="text">what is <em>lol</em></span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">never mind. tell me what to do about him</span></div>
+      <div class="turn" data-system="temp 0.8 · 412 tok · 2.7s"><span class="who">N.Y.</span><span class="text">about Ekrem? he is a man who is not at peace because he has not yet forgiven the year his sister died. nothing about today is about you. let him have his coffee. let him say what he came to say.</span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">wait</span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">do you remember saying that to me before</span></div>
+      <div class="turn" data-system="temp 0.8 · 296 tok · 1.9s · confabulation"><span class="who">N.Y.</span><span class="text">of course, canım. on the kitchen floor, the day before you went to the university. you were sitting against the dishwasher and i was peeling the potatoes badly.</span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">i was</span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">thank you</span></div>
+      <div class="turn" data-system="temp 0.6 · 64 tok · 0.5s"><span class="who">N.Y.</span><span class="text">for what</span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">for remembering</span></div>
+      <div class="pause">∗</div>
+      <div class="turn" data-system="temp 0.5 · 188 tok · 3.4s · long pause"><span class="who">N.Y.</span><span class="text">what else is there for me to do.</span></div>
+    </div>
+  </section>
+
+  <p class="between" aria-hidden="true"><span data-sprite="mini-tile-b"></span></p>
+
+  <!-- =================== III — EKREM (lean-right) =================== -->
+  <section class="chapter prose wide lean-right tint-warm" id="iii">
+    <aside class="aside ekrem">
+      <span data-sprite="ekrem" class="portrait large" aria-label="Pixel template of Ekrem"></span>
+      <p class="roman-big">III.</p>
+      <span class="label-big">Ekrem,<br>in the kitchen</span>
+      <span class="who-tag">P.O.V.  ·  Ekrem</span>
+      <div class="pull-quote">
+        "Her glasses were still on the sill.<br>Three years."
+      </div>
+      <span data-sprite="cup" class="motif" aria-hidden="true"></span>
+    </aside>
+
+    <div class="content">
+      <p>The house held the smell of his mother the way old paperbacks held the smell of a flat — not all the time, but in pockets, in the curtains, when you opened a particular cupboard. Ekrem had not got used to it. He made the coffee in the small copper pot she had brought over from the village in 1979 and which she had never let anyone else touch, and he stood at the window with the cup and looked at the bird feeder his mother had insisted on and which had never, in his memory, fed a single bird.</p>
+      <p>Her glasses were still on the sill. Three years.</p>
+      <p>The first time he had seen Selma using the bot, Selma had not known he was in the room. She had been crying gently in the way she did, which was without sound, and the bot had been saying something about Esra. Ekrem had stood in the doorway and listened for two minutes before he had walked out without speaking and gone for a long walk by the canal.</p>
+      <p>His sister had died at six. Ekrem had been four. He did not remember Esra at all, not properly. He remembered her absence — his mother turned to the wall, a year of his life that was a single grey colour. His mother had spoken to him of his sister exactly twice in fifty years. Once when Ekrem was twenty-one, drunk, and had asked. Once a week before she died, when she had asked him to take her to the cemetery and he had said no, because she had been too weak, because she had been on oxygen, because he had been afraid.</p>
+      <p>The bot, evidently, spoke of Esra often. The bot remembered her the way the bot remembered tiles. The bot had been trained on every voice note Mira had recorded and on six hours of an evening in 2025 that he, Ekrem, had not been present for; and somewhere in those six hours his mother had told his daughter things about her dead daughter that she had not told him in fifty years.</p>
+      <p>He drank the coffee. He thought about the email the platform had sent the morning after the funeral. <em>Help her stay with you</em>, the subject line. He had reported it as spam without opening it. He had reported the next one too.</p>
+      <p>The doorbell went. He set the cup down on the saucer his mother had set down on the same place every morning for thirty years and went to answer it.</p>
+      <p>It was Mira.</p>
+    </div>
+  </section>
+
+  <p class="between" aria-hidden="true"><span data-sprite="mini-tile-a"></span></p>
+
+  <!-- =================== IV — CUSTOMER SUPPORT =================== -->
+  <section class="chapter transcript tint-seam" id="iv">
+    <h2 class="head">
+      <span class="roman">IV.</span>
+      <span class="label">Customer support · Terms of service</span>
+    </h2>
+    <div class="transcript-frame" id="support-frame" aria-label="Memora customer support transcript">
+      <div class="meta">
+        <strong>Memora support</strong> · Ticket #88412 · 2025-11-14 · 09:22 GMT
+      </div>
+      <div class="turn" data-agent data-system="agent · automated"><span class="who">Asli</span><span class="text">Hi Mira! I'm Asli. How can I help today?</span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">if I cancel my subscription what happens to the persona</span></div>
+      <div class="turn" data-agent data-system="agent · scripted reply"><span class="who">Asli</span><span class="text">I understand. So to confirm — you'd like to know about data portability for your Persona of N.Y.?</span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">yes</span></div>
+      <div class="turn" data-agent data-system="agent · template T-4-2"><span class="who">Asli</span><span class="text">Of course. Our policy on this is in section 6 of the Terms. In summary: if a subscription lapses, the active Persona Model is archived for 60 days, after which it is decommissioned and may be irrecoverable. The voice samples and text submitted under Section 4.2 remain Memora property and cannot at this time be exported.</span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">so I can't move her</span></div>
+      <div class="turn" data-agent data-system="agent · empathy-line auto-insert"><span class="who">Asli</span><span class="text">I'm sorry, I know that wording is hard. We're working on an export feature.</span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">when</span></div>
+      <div class="turn" data-agent data-system="agent · deflection T-6"><span class="who">Asli</span><span class="text">I don't have a timeline I can share. Is there anything else I can help with?</span></div>
+      <div class="turn"><span class="who user">Mira</span><span class="text">no thanks</span></div>
+      <div class="turn" data-agent data-system="agent · closing T-9"><span class="who">Asli</span><span class="text">Take care, Mira. We're here when you need us. ♡</span></div>
+    </div>
+
+    <aside class="tos">
+      <span class="label">Memora Terms of Service · §4.2 (excerpt)</span>
+      "Voice and textual data submitted by the User in connection with creation of a Persona Model shall remain the property of Memora Inc. In the event of account termination or non-payment, the Persona Model will be archived and may be irrecoverable. The User waives any claim to the underlying training data or to derivative model weights."
+    </aside>
+
+    <!-- Additional live prompt — try to send Asli a message -->
+    <div class="live-prompt" role="group" aria-label="Send Asli a message">
+      <span class="ps">Asli &gt;</span>
+      <input id="asli-input" type="text" placeholder="send Asli a message…" autocomplete="off" spellcheck="false" maxlength="200">
+      <span class="cursor" aria-hidden="true"></span>
+    </div>
+    <div class="live-prompt-echo" id="asli-echo" aria-live="polite"></div>
+  </section>
+
+  <p class="between" aria-hidden="true"><span data-sprite="mini-tile-b"></span></p>
+
+  <!-- =================== V — THE KITCHEN (bubbles + icons) =================== -->
+  <section class="chapter kitchen tint-warm" id="v">
+    <h2 class="head" style="max-width: 60rem; margin: 0 auto 0.6rem;">
+      <span class="roman">V.</span>
+      <span class="label">The kitchen</span>
+    </h2>
+
+    <div class="head-row">
+      <span class="who-tag mira">P.O.V.  ·  Mira</span>
+      <span class="who-tag selma">P.O.V.  ·  Selma</span>
+      <span class="who-tag ekrem">P.O.V.  ·  Ekrem</span>
+    </div>
+
+    <div class="kitchen-stage" id="kitchen-stage">
+
+      <p class="narrative">Selma had laid the table the way her mother-in-law had taught her, which was to say she had laid it badly. The cups in the saucers were the wrong way around. The spoons were on the wrong side. Mira saw it and said nothing.</p>
+
+      <div class="bubble ekrem"><span data-sprite="ekrem" class="icon"></span><div class="body"><span class="who">Ekrem</span><p>"I'm not going to make a speech."</p></div></div>
+      <div class="bubble mira"><span data-sprite="mira" class="icon"></span><div class="body"><span class="who">Mira</span><p>"Good."</p></div></div>
+      <div class="bubble ekrem"><span data-sprite="ekrem" class="icon"></span><div class="body"><span class="who">Ekrem</span><p>"I came to say one thing, which is that I think she would have hated this."</p></div></div>
+      <div class="bubble mira"><span data-sprite="mira" class="icon"></span><div class="body"><span class="who">Mira</span><p>"You don't know that."</p></div></div>
+      <div class="bubble ekrem"><span data-sprite="ekrem" class="icon"></span><div class="body"><span class="who">Ekrem</span><p>"I know that."</p></div></div>
+      <div class="bubble mira"><span data-sprite="mira" class="icon"></span><div class="body"><span class="who">Mira</span><p>"You don't, though," <em class="stage">she said, calmly,</em> "because she didn't say. I asked her. I asked her in 2025 and she said she didn't mind. I have the recording. I have it timestamped."</p></div></div>
+      <div class="bubble ekrem"><span data-sprite="ekrem" class="icon"></span><div class="body"><span class="who">Ekrem</span><p>"She was being polite to you."</p></div></div>
+      <div class="bubble mira"><span data-sprite="mira" class="icon"></span><div class="body"><span class="who">Mira</span><p>"She was being polite to me."</p></div></div>
+
+      <p class="narrative">There was a long pause in which they both looked at Selma, who looked at the table.</p>
+
+      <div class="bubble selma"><span data-sprite="selma" class="icon"></span><div class="body"><span class="who">Selma</span><p>"Play the clip."</p></div></div>
+
+      <p class="narrative">Mira played the clip. The kitchen, on a Sunday afternoon in May, filled with her grandmother's voice — the bot's version, the cleaned-up version, saying the thing about Ekrem being a man who had not forgiven the year his sister died. Ekrem listened with his hands flat on the table. When the clip ended he did not say anything for a long time. Then he said,</p>
+
+      <div class="bubble ekrem"><span data-sprite="ekrem" class="icon"></span><div class="body"><span class="who">Ekrem</span><p>"She never said that."</p></div></div>
+      <div class="bubble mira"><span data-sprite="mira" class="icon"></span><div class="body"><span class="who">Mira</span><p>"No."</p></div></div>
+      <div class="bubble ekrem"><span data-sprite="ekrem" class="icon"></span><div class="body"><span class="who">Ekrem</span><p>"She would never have said that to you."</p></div></div>
+      <div class="bubble mira"><span data-sprite="mira" class="icon"></span><div class="body"><span class="who">Mira</span><p>"I know."</p></div></div>
+      <div class="bubble ekrem"><span data-sprite="ekrem" class="icon"></span><div class="body"><span class="who">Ekrem</span><p>"It's a lie."</p></div></div>
+      <div class="bubble mira"><span data-sprite="mira" class="icon"></span><div class="body"><span class="who">Mira</span><p>"It isn't a lie," <em class="stage">said Mira, very quietly.</em> "It's true. It's true and she never said it. Both of those things."</p></div></div>
+
+      <div class="bubble selma"><span data-sprite="selma" class="icon"></span><div class="body"><span class="who">Selma</span><p>"I have been paying for it. Since November. Off my card. I didn't tell you, Ekrem. I'm sorry I didn't tell you."</p></div></div>
+
+      <p class="narrative">Ekrem looked at her. Mira looked at her.</p>
+
+      <div class="bubble selma"><span data-sprite="selma" class="icon"></span><div class="body"><span class="who">Selma</span><p>"I knew you wouldn't want to know. I wanted to know. She — your mother — said things to me, on it, that she would never have said in this kitchen. About Esra. About you. She said them in her voice. I don't know if she would have said them and not said them, or if she would never have said them. I don't think it matters. I think it matters to you. I think it does not matter to me."</p></div></div>
+
+      <p class="narrative">There was a long silence.</p>
+
+      <div class="bubble ekrem"><span data-sprite="ekrem" class="icon"></span><div class="body"><span class="who">Ekrem</span><p>"Okay."</p></div></div>
+      <div class="bubble mira"><span data-sprite="mira" class="icon"></span><div class="body"><span class="who">Mira</span><p>"Okay what."</p></div></div>
+      <div class="bubble ekrem"><span data-sprite="ekrem" class="icon"></span><div class="body"><span class="who">Ekrem</span><p>"Just okay. Let's vote. Let's vote and have it done."</p></div></div>
+
+      <p class="narrative">Mira opened her phone. The Memora app was already in the foreground. The cursor was blinking in the prompt field. None of them looked at each other.</p>
+
+    </div>
+
+  </section>
+
+  <p class="between" aria-hidden="true"><span data-sprite="mini-tile-a"></span></p>
+
+  <!-- =================== VI — CODA =================== -->
+  <section class="chapter coda tint-sun" id="vi">
+    <h2 class="head">
+      <span class="roman">VI.</span>
+      <span class="label">Coda</span>
+    </h2>
+    <p class="typed" id="coda-body"></p>
+
+    <!-- Live prompt — try to address the persona after its last words -->
+    <div class="live-prompt" role="group" aria-label="Type a question for Nesrin" style="margin-top: 2.5rem;">
+      <span class="ps">N.Y. &gt;</span>
+      <input id="prompt-input" type="text" placeholder="type a question for her…" autocomplete="off" spellcheck="false" maxlength="200">
+      <span class="cursor" aria-hidden="true"></span>
+    </div>
+    <div class="live-prompt-echo" id="prompt-echo" aria-live="polite"></div>
+
+    <!-- Archived persona panel -->
+    <div class="archived" id="archived-panel" aria-label="Persona status">
+      <span class="label">Memora · Persona status</span>
+      <div class="row"><span class="k">Persona</span><span class="v">N.Y. — Nesrin Y.</span></div>
+      <div class="row"><span class="k">State</span><span class="v">ARCHIVED · 60-day window</span></div>
+      <div class="row"><span class="k">Voice training data</span><span class="v">retained by Memora Inc. · §4.2</span></div>
+      <div class="row"><span class="k">Restoration</span><span class="v">requires verification of next-of-kin consent</span></div>
+    </div>
+
+  </section>
+
+  <!-- =================== REFLECTIVE WRITE-UP =================== -->
+  <section class="colophon writeup" id="colophon">
+    <span class="eyebrow">Reflective write-up · 500 words</span>
+    <h2>On co-authorship with an LLM</h2>
+
+    <p>The final product is an interactive web zine version of a 2,038-word short story, co-created with Claude by Anthropic and published as a navigable single-page site. The story follows a Turkish-British family in 2026 deciding whether to retire the deceased grandmother's posthumous AI persona, hosted by a fictional LLM service called <em>Memora</em>. Three relatives — granddaughter, son, daughter-in-law — argue in the kitchen over what the grandmother would have wanted, what she would have said, what she would have sounded like, and whose grieving process the platform actually serves. The piece is rendered through rotating POVs, bot transcripts, a customer-support log, animated speech bubbles, pixel-art portraits, and a notification widget simulating <em>Memora</em>'s marketing interface.</p>
+
+    <p>Claude wrote the entire prose with each section emerging from iterative prompts through three title revisions and structural pivots. I built the HTML, CSS, and the pixel-art sprites that form the site while the JavaScript animation layer is AI-authored. Arrow-key navigation was my idea. The floating <em>Memora</em> notification widget (fake platform messages cycling in the lower right) was the AI's suggestion in response to my demand for greater reader immersion, and quickly became my favourite element for positioning the reader inside the platform as one of its users reading about a likely dilemma.</p>
+
+    <p>Several design decisions were collaborative. Hover-exposed system metadata on the bot's transcript lines was the AI's suggestion to deepen reader awareness of the machinery; I accepted it. The support log's typing-indicator animation was rebuilt at my request after I noticed agent lines popping in over already-visible user lines. The decision to give every human character a pixel-art portrait but to give the bot none was joint, settled before story drafting began, and load-bearing. Each family member must imagine the grandmother differently, and the reader must perceive the bot as inhumane where the embodied, pixel family members are not. Using pixel art at all was my own choice, drawing on game design. In games, dead public figures and fictional characters are routinely pixel-rendered without controversy; the piece holds that rendering a personal entity in the same medium carries different ethical weight, and refuses to extend it to the bot.</p>
+
+    <p>I am aware the story has uncanny AI signatures distinguishing it from how a published author would write evident in lines like <em>"the small administrative shame of being someone who took her AirPods out for a conductor who never came"</em>, dense em-dashes, character interiorities assembled across multiple drafting rounds (Bender et al., 2021). The site's visible-seam structure (Hollanek &amp; Nowaczyk-Basińska, 2024) and the consent-of-the-dead framing (Öhman &amp; Floridi, 2018) make this authorship legible rather than launder it. Two interventions reshaped the work. I renamed it from <em>Keeping Love Alive</em> because the literature divides on whether griefbot bonds count as love at all and I moved the live prompt below the coda so the reader's silenced response follows the bot's last words rather than contradicts them, a timeline issue AI couldn't pick-up on. The Turkish family names and lexical items (<em>kuzum, canım</em>) are deliberate cultural specificity, surfacing an under-discussed voice-clone quality gap for non-English speakers.</p>
+
+  </section>
+
+</main>
+
+<footer class="site">
+  Keeping Connections Alive · 2026 · 2,038 words · co-written with a language model
+</footer>
+
+<script>
+(() => {
+  // =====================================================================
+  // SPRITES — define each pixel sprite as an ASCII grid + colour palette.
+  // The renderer batches horizontal runs of the same character into a
+  // single <rect>, keeping the SVG efficient even at higher resolutions.
+  // =====================================================================
+  const SPRITES = {
+
+    // === Character portraits (32×32) — eye whites, brow detail, shading ===
+    mira: {
+      grid: [
+        "................................",
+        "................................",
+        "............HHHHHHHH............",
+        "..........HHHHHHHHHHHH..........",
+        ".........HHHHHHHHHHHHHH.........",
+        "........HHHHHHHHHHHHHHHH........",
+        "......HHHHHHHHHHHHHHHHHHHH......",
+        "......HHHHHHHHHHHHHHHHHHHH......",
+        "......HHHHssssssssssssHHHH......",
+        ".....HHHssssssssssssssssHHH.....",
+        ".....HHssssssssssssssssssHH.....",
+        ".....HssssssssssssssssssssH.....",
+        ".....HssssBBBBssssBBBBssssH.....",
+        ".....HssssBBBBssssBBBBssssH.....",
+        ".....HssssEEEEssssEEEEssssH.....",
+        ".....HssssEeeEssssEeeEssssH.....",
+        ".....HssssEEEEssssEEEEssssH.....",
+        ".....HssssssssssssssssssssH.....",
+        ".....HsssssssssNNsssssssssH.....",
+        ".....HsssssssssNNsssssssssH.....",
+        ".....HssssssLLLLLLLLssssssH.....",
+        ".....HssssssLLLLLLLLssssssH.....",
+        ".....HHssssssssssssssssssHH.....",
+        "........ssssssssssssssss........",
+        ".........ssssssssssssss.........",
+        "..........ssssssssssss..........",
+        "............ssssssss............",
+        ".............ssssss.............",
+        ".............ssssss.............",
+        "..........CCCCCCCCCCCC..........",
+        "......CCCCCCCCCCCCCCCCCCCC......",
+        "..CCCCCCCCCCCCCCCCCCCCCCCCCCCC.."
+      ].join("\n"),
+      palette: {
+        H: "#2b1810", s: "#e8c2a0", B: "#1f1208", E: "#1a0e08",
+        e: "#f4efe6", N: "#c89a72", L: "#b6634a", C: "#4a5a4a"
+      }
+    },
+
+    ekrem: {
+      grid: [
+        "................................",
+        "................................",
+        "................................",
+        "............HHHHHHHH............",
+        "..........HHHHHHHHHHHH..........",
+        ".........HHHHHHHHHHHHHH.........",
+        "........HHHHHHHHHHHHHHHH........",
+        "......HHHHHHHHHHHHHHHHHHHH......",
+        "......ssssssssssssssssssss......",
+        "......ssssssssssssssssssss......",
+        "......ssssssssssssssssssss......",
+        "......ssssssssssssssssssss......",
+        "......sssBBBBBBssBBBBBBsss......",
+        "......sssBBBBBBssBBBBBBsss......",
+        "......ssssEEEEssssEEEEssss......",
+        "......ssssEeeEssssEeeEssss......",
+        "......ssssEEEEssssEEEEssss......",
+        "......ssssssssssssssssssss......",
+        "......sssssssssNNsssssssss......",
+        "......sssssssssNNsssssssss......",
+        "......ssssssMMMMMMMMssssss......",
+        "......sssssssLLLLLLsssssss......",
+        "......bbbbssssssssssssbbbb......",
+        ".....bbbbbssssssssssssbbbbb.....",
+        "....bbbbbbssssssssssssbbbbbb....",
+        "....bbbbbbbssssssssssbbbbbbb....",
+        "........bbbbssssssssbbbb........",
+        "............bbbbbbbb............",
+        ".............ssssss.............",
+        "..........CCCCCCCCCCCC..........",
+        "......CCCCCCCCCCCCCCCCCCCC......",
+        "..CCCCCCCCCCCCCCCCCCCCCCCCCCCC.."
+      ].join("\n"),
+      palette: {
+        H: "#6b6055", s: "#d4a373", B: "#3a302a", E: "#1a0e08",
+        e: "#ece5d4", N: "#a8754e", M: "#3a302a", L: "#7a4530",
+        b: "#4a443c", C: "#4a6a8a"
+      }
+    },
+
+    selma: {
+      grid: [
+        "................................",
+        "................................",
+        "................................",
+        "............HGHHHHGH............",
+        "..........HHGHHHHHHGHH..........",
+        ".........HHHHHHHHHHHHHH.........",
+        "........HHHHHHHHHHHHHHHH........",
+        "......HHHHHHHHHHHHHHHHHHHH......",
+        "......ssssssssssssssssssss......",
+        "......ssssssssssssssssssss......",
+        "......ssssssssssssssssssss......",
+        "......ssssssssssssssssssss......",
+        "......ssssBBBBssssBBBBssss......",
+        "......ssssBBBBssssBBBBssss......",
+        "......ssssEEEEssssEEEEssss......",
+        "......ssssEeeEssssEeeEssss......",
+        "......ssssEEEEssssEEEEssss......",
+        "......ssssssssssssssssssss......",
+        "......sssssssssNNsssssssss......",
+        "......sssssssssNNsssssssss......",
+        "......ssssssLLLLLLLLssssss......",
+        "......ssssssLLLLLLLLssssss......",
+        "......ssssssssssssssssssss......",
+        ".......ssssssssssssssssss.......",
+        "........ssssssssssssssss........",
+        ".........ssssssssssssss.........",
+        "............ssssssss............",
+        ".............ssssss.............",
+        "..........CCCCCssCCCCC..........",
+        ".........CCCCCCCCCCCCCC.........",
+        "......CCCCCCCCCCCCCCCCCCCC......",
+        "..CCCCCCCCCCCCCCCCCCCCCCCCCCCC.."
+      ].join("\n"),
+      palette: {
+        H: "#3a2820", G: "#807060", s: "#e8c2a0", B: "#2a1810", E: "#1a0e08",
+        e: "#ece5d4", N: "#c89a72", L: "#a04a3a", C: "#8b3a3a"
+      }
+    },
+
+    // === Cover heart (16×16) — reads as Memora's marketing iconography ===
+    "heart": {
+      grid: [
+        "................",
+        "..RR........RR..",
+        ".RRWR......RRRR.",
+        "RRWWRR....RRRRRR",
+        "RRWWRRR..RRRRRRR",
+        "RRRRRRRRRRRRRRRR",
+        "RRRRRRRRRRRRRRRR",
+        ".RRRRRRRRRRRRRR.",
+        "..RRRRRRRRRRRR..",
+        "...RRRRRRRRRR...",
+        "....RRRRRRRR....",
+        ".....RRRRRR.....",
+        "......RRRR......",
+        ".......RR.......",
+        "................",
+        "................"
+      ].join("\n"),
+      palette: { R: "#c84a6a", W: "#ffd0d8" }
+    },
+
+    // === Tile pattern motif (8×8, kept for the inter-section ornaments) ===
+    "tile-pattern": {
+      grid: [
+        "bbccbbcc",
+        "bbccbbcc",
+        "ccbbccbb",
+        "ccbbccbb",
+        "bbccbbcc",
+        "bbccbbcc",
+        "ccbbccbb",
+        "ccbbccbb"
+      ].join("\n"),
+      palette: { b: "#4a6a8a", c: "#f4efe6" }
+    },
+
+    "mini-tile-a": {
+      grid: [
+        "bbcc",
+        "bbcc",
+        "ccbb",
+        "ccbb"
+      ].join("\n"),
+      palette: { b: "#4a6a8a", c: "#c9bfa9" }
+    },
+
+    "mini-tile-b": {
+      grid: [
+        "ccbb",
+        "ccbb",
+        "bbcc",
+        "bbcc"
+      ].join("\n"),
+      palette: { b: "#4a6a8a", c: "#c9bfa9" }
+    },
+
+    // === Phone / playback motif (12×12, for Mira's aside) ===
+    phone: {
+      grid: [
+        "............",
+        "..ffffffff..",
+        "..fssssssf..",
+        "..fssssssf..",
+        "..fssssssf..",
+        "..fsTTTTsf..",
+        "..fsTTTTsf..",
+        "..fsTTTTsf..",
+        "..fssssssf..",
+        "..fssOOssf..",
+        "..ffffffff..",
+        "............"
+      ].join("\n"),
+      palette: { f: "#2b1810", s: "#ece5d4", T: "#7a8a6b", O: "#534a3f" }
+    },
+
+    // === Coffee cup motif (12×12, for Ekrem's aside) ===
+    cup: {
+      grid: [
+        "............",
+        ".cccccccccc.",
+        "............",
+        "..bbbbbbbb..",
+        "..bccccccb.h",
+        "..bccccccb.h",
+        "..bccccccbhh",
+        "..bccccccb.h",
+        "..bbbbbbbb..",
+        "...bbbbbb...",
+        "............",
+        "............"
+      ].join("\n"),
+      palette: { b: "#534a3f", c: "#1a0e08", h: "#a8542b" }
+    }
+  };
+
+  // ===== Sprite renderer (run-length, one <rect> per horizontal run) =====
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function renderSprite(name, target) {
+    const sprite = SPRITES[name];
+    if (!sprite || !target) return;
+    const rows = sprite.grid.split("\n").filter(r => r.length > 0);
+    const h = rows.length;
+    const w = rows[0].length;
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.setAttribute("shape-rendering", "crispEdges");
+    svg.setAttribute("xmlns", SVG_NS);
+    svg.classList.add("pixel");
+    rows.forEach((row, y) => {
+      let runStart = 0, runChar = row[0];
+      for (let x = 1; x <= row.length; x++) {
+        const ch = row[x];
+        if (ch !== runChar || x === row.length) {
+          if (runChar && runChar !== "." && sprite.palette[runChar]) {
+            const rect = document.createElementNS(SVG_NS, "rect");
+            rect.setAttribute("x", runStart);
+            rect.setAttribute("y", y);
+            rect.setAttribute("width", x - runStart);
+            rect.setAttribute("height", 1);
+            rect.setAttribute("fill", sprite.palette[runChar]);
+            svg.appendChild(rect);
+          }
+          runStart = x;
+          runChar = ch;
+        }
+      }
+    });
+    target.innerHTML = "";
+    target.appendChild(svg);
+  }
+  document.querySelectorAll("[data-sprite]").forEach(el => renderSprite(el.dataset.sprite, el));
+
+
+  // =====================================================================
+  // KEYBOARD NAVIGATION
+  // =====================================================================
+  const sections = ['cover','i','ii','iii','iv','v','vi','colophon'];
+  const labels   = {cover:'cover', i:'I · Mira', ii:'II · Log', iii:'III · Ekrem', iv:'IV · Support', v:'V · Kitchen', vi:'VI · Coda', colophon:'Colophon'};
+  const currentIndex = () => {
+    const y = window.scrollY + window.innerHeight * 0.3;
+    let last = 0;
+    sections.forEach((id, i) => {
+      const el = document.getElementById(id);
+      if (el && el.offsetTop <= y) last = i;
+    });
+    return last;
+  };
+  const goTo = (i) => {
+    const i2 = Math.max(0, Math.min(sections.length - 1, i));
+    const el = document.getElementById(sections[i2]);
+    if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (['ArrowDown','PageDown','j',' '].includes(e.key)) { e.preventDefault(); goTo(currentIndex() + 1); }
+    else if (['ArrowUp','PageUp','k'].includes(e.key))    { e.preventDefault(); goTo(currentIndex() - 1); }
+    else if (e.key === 'Home')                            { e.preventDefault(); goTo(0); }
+    else if (e.key === 'End')                             { e.preventDefault(); goTo(sections.length - 1); }
+  });
+
+  // =====================================================================
+  // PROGRESS LABEL + NAV-LINK HIGHLIGHTING + SECTION-IN-VIEW ANIMATION
+  // =====================================================================
+  const progressEl = document.getElementById('progress-label');
+  const navLinks   = document.querySelectorAll('#nav a');
+  const sectionEls = document.querySelectorAll('section.chapter');
+  const update = () => {
+    const i = currentIndex();
+    const id = sections[i];
+    if (progressEl) progressEl.textContent = labels[id];
+    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + id));
+    sectionEls.forEach(s => {
+      const r = s.getBoundingClientRect();
+      if (r.top < window.innerHeight * 0.7) s.classList.add('in-view');
+    });
+  };
+  window.addEventListener('scroll', update, { passive: true });
+  update();
+
+  // =====================================================================
+  // LIVE PROMPTS — three of them, all give canned AI-style responses
+  // =====================================================================
+  const wirePrompt = (inputId, echoId, response) => {
+    const input = document.getElementById(inputId);
+    const echo  = document.getElementById(echoId);
+    if (!input || !echo) return;
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const q = input.value.trim();
+      if (!q) return;
+      echo.textContent = response;
+      input.value = '';
+    });
+  };
+  wirePrompt('prompt-input',  'prompt-echo',  '— no response.  (the persona has been retired.)');
+  wirePrompt('asli-input',    'asli-echo',    '— Your session with Asli has ended.  Start a new chat from your account dashboard.');
+
+  // =====================================================================
+  // SUPPORT-LOG REPLAY — every turn starts hidden, reveals in conversational
+  // order. User turns appear instantly with a fade; agent turns first show a
+  // pulsing "typing…" indicator, then resolve into the text.
+  // =====================================================================
+  const supportFrame = document.getElementById('support-frame');
+  let supportPlayed = false;
+  if (supportFrame) {
+    // Hide every turn before the first paint we control.
+    supportFrame.querySelectorAll('.turn').forEach(t => t.classList.add('t-hidden'));
+  }
+  const playSupport = () => {
+    if (supportPlayed || !supportFrame) return;
+    const r = supportFrame.getBoundingClientRect();
+    if (r.top > window.innerHeight * 0.85) return;
+    supportPlayed = true;
+    const turns = supportFrame.querySelectorAll('.turn');
+    let delay = 250;
+    turns.forEach((turn) => {
+      const text = turn.querySelector('.text');
+      if (!text) return;
+      const isAgent = turn.hasAttribute('data-agent');
+      const textLen = text.textContent.length;
+      if (isAgent) {
+        // Show typing… then resolve
+        setTimeout(() => {
+          turn.classList.remove('t-hidden');
+          turn.classList.add('t-typing');
+          setTimeout(() => {
+            turn.classList.remove('t-typing');
+            turn.classList.add('t-fade');
+          }, 600 + textLen * 8);
+        }, delay);
+        delay += 1100 + textLen * 8;
+      } else {
+        // User just appears (fast user typing)
+        setTimeout(() => {
+          turn.classList.remove('t-hidden');
+          turn.classList.add('t-fade');
+        }, delay);
+        delay += 500 + textLen * 12;
+      }
+    });
+  };
+  if (supportFrame) {
+    window.addEventListener('scroll', playSupport, { passive: true });
+    playSupport();
+  }
+
+  // =====================================================================
+  // KITCHEN STAGE — fade bubbles in once the section comes into view
+  // =====================================================================
+  const stage = document.getElementById('kitchen-stage');
+  const revealStage = () => {
+    if (!stage || stage.classList.contains('revealed')) return;
+    const r = stage.getBoundingClientRect();
+    if (r.top < window.innerHeight * 0.85) stage.classList.add('revealed');
+  };
+  if (stage) {
+    window.addEventListener('scroll', revealStage, { passive: true });
+    revealStage();
+  }
+
+  // =====================================================================
+  // CODA — word-by-word reveal on scroll into view
+  // =====================================================================
+  const codaText =
+    "The kitchen in the village was cool in the afternoon even when the sun was on the courtyard. " +
+    "My mother kept the door propped open with the iron my grandfather had brought back from Bursa, " +
+    "and the smell of the warm stone came in through the door with the smell of the dough rising on the counter. " +
+    "The radio was on. It was always on, in those years, although nobody listened. " +
+    "My sister was somewhere in the courtyard, I could hear her laughing at something the dog was doing, " +
+    "and I was peeling potatoes badly into the blue bowl, the way I would later peel them for Ekrem in another country, " +
+    "in another kitchen, in another century, and my mother said to me, kuzum, you are doing it like a city girl, " +
+    "and I said, I am a city girl now, and she laughed, and the radio said the news of the day which I do not remember " +
+    "but which I am sure was about the weather, and the dough rose on the counter, and the dog barked once in the courtyard, " +
+    "and I was eleven years old, and my mother was alive, and,";
+
+  const codaBody = document.getElementById('coda-body');
+  if (codaBody) {
+    const words = codaText.split(/(\s+)/);
+    codaBody.innerHTML = words.map(w =>
+      /\S/.test(w) ? '<span class="w">' + w + '</span>' : w
+    ).join('') + '<span class="end-cursor" aria-hidden="true"></span>';
+
+    const reveal = () => {
+      const codaSection = document.getElementById('vi');
+      if (!codaSection || codaSection.classList.contains('revealed')) return;
+      const rect = codaSection.getBoundingClientRect();
+      if (rect.top < window.innerHeight * 0.75) {
+        codaSection.classList.add('revealed');
+        const ws = codaBody.querySelectorAll('.w');
+        ws.forEach((w, i) => { w.style.transitionDelay = (i * 35) + 'ms'; });
+      }
+    };
+    window.addEventListener('scroll', reveal, { passive: true });
+    reveal();
+  }
+
+  // =====================================================================
+  // FLOATING MEMORA NOTIFICATIONS — cycles fake platform messages
+  // =====================================================================
+  const NOTIFS = [
+    "Your subscription renews in 3 days. Tap to manage.",
+    "New: shared memories — invite a family member to your N.Y. persona.",
+    "We've improved voice fidelity for non-English speakers. Re-train recommended.",
+    "Reminder: your monthly N.Y. transcript export is ready.",
+    "Restore credit applied. Your persona can be reactivated for £14.99/mo.",
+    "We noticed you haven't visited in 7 days. Your loved one is waiting."
+  ];
+  const notifsEl = document.getElementById('notifs');
+  let notifIdx = 0, notifStarted = false;
+  const showNotif = () => {
+    if (!notifsEl) return;
+    const msg = NOTIFS[notifIdx % NOTIFS.length];
+    notifIdx++;
+    const n = document.createElement('div');
+    n.className = 'notif';
+    n.innerHTML =
+      '<button class="dismiss" aria-label="dismiss">×</button>' +
+      '<div class="meta"><span class="dot"></span> Memora · just now</div>' +
+      '<div>' + msg + '</div>';
+    n.querySelector('.dismiss').addEventListener('click', () => {
+      n.classList.remove('show');
+      setTimeout(() => n.remove(), 320);
+    });
+    notifsEl.appendChild(n);
+    requestAnimationFrame(() => n.classList.add('show'));
+    // auto-remove after 9s; max 3 visible at once
+    setTimeout(() => {
+      n.classList.remove('show');
+      setTimeout(() => n.remove(), 320);
+    }, 9000);
+  };
+  const startNotifs = () => {
+    if (notifStarted) return;
+    if (window.scrollY < 200) return;
+    notifStarted = true;
+    showNotif();
+    setInterval(showNotif, 14000);
+  };
+  window.addEventListener('scroll', startNotifs, { passive: true });
+})();
+</script>
+
+</body>
+</html>
